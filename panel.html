@@ -495,7 +495,7 @@ tr.acceso-row:hover td{background:var(--panel-alt);}
         <div class="f-full"><div class="form-msg" id="qrClaveMsg"></div></div>
         <div class="f-full qr-box hidden" id="qrClaveBox">
           <canvas id="qrClaveCanvas"></canvas>
-          <div class="qr-box-txt"><b>QR de configuración de caseta</b><br>Desde la app del guardia: "🔑 QR de visitas" → "Escanear QR de configuración". No lo comparta con visitantes.</div>
+          <div class="qr-box-txt"><b>QR de configuración de caseta</b><br>Desde la app del guardia: "🔑 QR de visitas" → "Escanear QR de configuración". No lo comparta con visitantes.<br><button type="button" class="btn-secondary" id="btnQROcultarClave" style="margin-top:8px">Ocultar QR</button><div style="font-size:12px;margin-top:6px">Se oculta solo al minuto. Cuando todas las casetas estén configuradas, ocúltelo.</div></div>
         </div>
 
         <div class="section-sub">2 · Nueva invitación o pase</div>
@@ -1538,7 +1538,7 @@ function qrSumarDias(iso, n){ const [y,m,d] = iso.split('-').map(Number); return
 function qrHHMM(min){ min = Math.max(0, Math.min(23*60+59, min)); return String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0'); }
 function qrUrlVisita(hash){ return new URL('visita.html', location.href).href.split('#')[0]+'#'+hash; }
 
-document.getElementById('panelQRHead').addEventListener('click', ()=>document.getElementById('panelQR').classList.toggle('open'));
+document.getElementById('panelQRHead').addEventListener('click', ()=>{ const ab = document.getElementById('panelQR').classList.toggle('open'); if(!ab) qrOcultarClave(); });
 
 // --- clave compartida ---
 document.getElementById('qrClave').value = QA.leerClave();
@@ -1557,12 +1557,23 @@ document.getElementById('btnQRMostrarClave').addEventListener('click', function(
   const c = document.getElementById('qrClave').value.trim() || QA.leerClave();
   if(c.length < 8){ qrMsg('qrClaveMsg', 'Primero genere o escriba una clave y guárdela.', false); return; }
   const box = document.getElementById('qrClaveBox');
-  if(!box.classList.contains('hidden')){ box.classList.add('hidden'); return; }
+  if(!box.classList.contains('hidden')){ qrOcultarClave(); return; }
   QA.dibujarQR(document.getElementById('qrClaveCanvas'), QA.codigoClave(c), 440);
   box.classList.remove('hidden');
+  clearTimeout(qrClaveTimer); qrClaveTimer = setTimeout(()=>qrOcultarClave('QR de configuración ocultado automáticamente.'), 60000);
 });
+document.getElementById('btnQROcultarClave').addEventListener('click', ()=>qrOcultarClave('QR de configuración ocultado.'));
 
 // --- formulario ---
+
+let qrClaveTimer = null;
+function qrOcultarClave(msg){
+  const box = document.getElementById('qrClaveBox'); if(!box) return;
+  clearTimeout(qrClaveTimer); qrClaveTimer = null;
+  const cv = document.getElementById('qrClaveCanvas'); if(cv){ cv.getContext('2d').clearRect(0,0,cv.width,cv.height); cv.width = 0; cv.height = 0; }
+  box.classList.add('hidden');
+  if(msg) qrMsg('qrClaveMsg', msg, true);
+}
 function qrAplicarTipo(){
   const t = document.getElementById('qrTipo').value;
   document.querySelectorAll('.qr-solo-U').forEach(el=>el.classList.toggle('qr-oculto', t!=='U'));
