@@ -1725,5 +1725,23 @@ if("serviceWorker" in navigator){
 
 </script>
 <script src="respaldo-seguro.js"></script>
+<script src="nube-envio.js"></script>
+<script>
+// Envío automático a la nube: los accesos nuevos o con cambios (p. ej. hora de salida) se depositan solos cuando hay señal
+NUBE_ENVIO.programar(async function () {
+  var KEY = 'nube_acc_sig', map = null; try { map = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
+  var todos = await dbGetAllAccesos(), sig = function (a) { return [a.horaIngreso, a.horaSalida || '', a.campo || ''].join('|'); };
+  if (!map) { map = {}; var corte = Date.now() - 3 * 864e5; todos.forEach(function (a) { if (Number(a.horaIngreso) < corte) map[a.id] = sig(a); }); localStorage.setItem(KEY, JSON.stringify(map)); }
+  var pend = todos.filter(function (a) { return map[a.id] !== sig(a); });
+  if (!pend.length) { NUBE_ENVIO.estado('Todo enviado a la nube'); return; }
+  var lote = [], peso = 0, n = 0;
+  async function manda() { if (!lote.length) return; await NUBE_ENVIO.enviar('accesos', lote); lote.forEach(function (a) { map[a.id] = sig(a); }); localStorage.setItem(KEY, JSON.stringify(map)); n += lote.length; lote = []; peso = 0; }
+  for (var i = 0; i < pend.length; i++) {
+    var a = pend[i], t = JSON.stringify(a).length; if (t > NUBE_ENVIO.MAX) { a = NUBE_ENVIO.sinFotos(a); t = JSON.stringify(a).length; }
+    if (lote.length && peso + t > 3e6) await manda(); lote.push(a); peso += t; NUBE_ENVIO.estado('Enviando ' + (i + 1) + ' de ' + pend.length);
+  }
+  await manda(); NUBE_ENVIO.estado('Enviado a la nube (' + n + ')');
+});
+</script>
 </body>
 </html>
