@@ -16,6 +16,24 @@
   }
   // quita el contenido de las fotos (solo si un envío pesa demasiado para el buzón)
   function sinFotos(o) { return JSON.parse(JSON.stringify(o, function (k, v) { return typeof v === 'string' && v.indexOf('data:') === 0 && v.length > 200 ? 'data:omitido' : v; })); }
+  // reduce las fotos (1280 px, calidad 0.65) para que el envío pese poco y no se quede sin fotos
+  function reducirUna(u) {
+    return new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () { try { var k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); var d = c.toDataURL('image/jpeg', 0.65); res(d.length < u.length ? d : u); } catch (e) { res(u); } };
+      im.onerror = function () { res(u); }; im.src = u;
+    });
+  }
+  async function reducir(o) {
+    var memo = {};
+    async function w(v) {
+      if (typeof v === 'string') { if (v.indexOf('data:image') === 0 && v.length > 200) { if (!memo[v]) memo[v] = await reducirUna(v); return memo[v]; } return v; }
+      if (Array.isArray(v)) { var a = []; for (var i = 0; i < v.length; i++) a.push(await w(v[i])); return a; }
+      if (v && typeof v === 'object') { var q = {}; for (var k in v) q[k] = await w(v[k]); return q; }
+      return v;
+    }
+    return w(o);
+  }
   // ejecuta fn() ahora, al volver la señal y cada 30 s; evita que se encimen dos ejecuciones
   function programar(fn) {
     var ocupado = false;
@@ -25,5 +43,5 @@
     }
     window.addEventListener('online', corre); setInterval(corre, 30000); setTimeout(corre, 4000); return corre;
   }
-  window.NUBE_ENVIO = { enviar: enviar, estado: estado, sinFotos: sinFotos, programar: programar, MAX: MAX };
+  window.NUBE_ENVIO = { enviar: enviar, estado: estado, sinFotos: sinFotos, reducir: reducir, programar: programar, MAX: MAX };
 })();
